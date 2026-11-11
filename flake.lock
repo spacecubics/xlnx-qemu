@@ -1,0 +1,45 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1794042290,
+        "narHash": "sha256-ziZn2PvCJE5JEEpqTdxXwJpPB+L3YqoCpTAMCzyaP3U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "qemu-devicetrees": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1790835166,
+        "narHash": "sha256-SExTlEdBd03mi/EUiHV74QAXdfL3jjRItchxVavaMnk=",
+        "owner": "spacecubics",
+        "repo": "qemu-devicetrees",
+        "rev": "bae5dc8c72d4bc76672202af649ed60cae20aa6a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "spacecubics",
+        "ref": "scobc-v1",
+        "repo": "qemu-devicetrees",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "qemu-devicetrees": "qemu-devicetrees"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
