@@ -50,6 +50,8 @@ enum spi_flash_option_flags {
     EEPROM                 = BIT(2),
     HAS_SR_TB              = BIT(3),
     HAS_SR_BP3_BIT6        = BIT(4),
+    /* Writes replace the data without an erase, like on MRAM */
+    NO_ERASE               = BIT(5),
 };
 
 typedef struct FlashPartInfo {
@@ -196,6 +198,12 @@ static const FlashPartInfo known_devices[] = {
      */
     { INFO("at25128a-nonjedec", 0x0,     0,         1, 131072, EEPROM) },
     { INFO("at25256a-nonjedec", 0x0,     0,         1, 262144, EEPROM) },
+
+    /*
+     * Avalanche Dual Quad MRAM. The size is the half seen through one QSPI
+     * interface. Parts above 16 MiB only take 4-byte addresses.
+     */
+    { INFO("as301g208",   0xe62128,      0,  64 << 10, 1024, NO_ERASE) },
 
     /* EON -- en25xxx */
     { INFO("en25f32",     0x1c3116,      0,  64 << 10,  64, ER_4K) },
@@ -473,6 +481,7 @@ typedef enum {
     MAN_ISSI,
     MAN_GENERIC,
     MAN_MICRON_OCTAL,
+    MAN_AVALANCHE,
 } Manufacturer;
 
 typedef enum {
@@ -565,6 +574,8 @@ static inline Manufacturer get_man(Flash *s)
         return MAN_MICRON_OCTAL;
     case 0x9D:
         return MAN_ISSI;
+    case 0xE6:
+        return MAN_AVALANCHE;
     default:
         return MAN_GENERIC;
     }
@@ -708,11 +719,11 @@ void flash_write8(Flash *s, uint32_t addr, uint8_t data)
         }
     }
 
-    if ((prev ^ data) & data) {
+    if (!(s->pi->flags & NO_ERASE) && ((prev ^ data) & data)) {
         trace_m25p80_programming_zero_to_one(s, addr, prev, data);
     }
 
-    if (s->pi->flags & EEPROM) {
+    if (s->pi->flags & (EEPROM | NO_ERASE)) {
         s->storage[s->cur_addr] = data;
     } else {
         s->storage[s->cur_addr] &= data;
@@ -1013,6 +1024,9 @@ static void reset_memory(Flash *s)
         memcpy(s->volatile_cfg_large, s->nonvolatile_cfg_large,
                MICRON_OCTAL_CFG_SIZE);
         break;
+    case MAN_AVALANCHE:
+        s->four_bytes_address_mode = s->size > MAX_3BYTES_SIZE;
+        break;
     default:
         break;
     }
@@ -1064,6 +1078,7 @@ static void decode_fast_read_cmd(Flash *s)
         s->needed_bytes += 1;
         break;
     case MAN_WINBOND:
+    case MAN_AVALANCHE:
         s->needed_bytes += 8;
         break;
     case MAN_NUMONYX:
