@@ -200,9 +200,11 @@ static const FlashPartInfo known_devices[] = {
     { INFO("at25256a-nonjedec", 0x0,     0,         1, 262144, EEPROM) },
 
     /*
-     * Avalanche Dual Quad MRAM. The size is the half seen through one QSPI
-     * interface. Parts above 16 MiB only take 4-byte addresses.
+     * Avalanche MRAM. For Dual Quad parts (AS3xxG208) the size is the half
+     * seen through one QSPI interface. Parts above 16 MiB only take 4-byte
+     * addresses.
      */
+    { INFO("as3064204",   0xe62121,      0,  64 << 10,  128, NO_ERASE) },
     { INFO("as301g208",   0xe62128,      0,  64 << 10, 1024, NO_ERASE) },
 
     /* EON -- en25xxx */
