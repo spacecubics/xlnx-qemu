@@ -207,6 +207,13 @@ static const FlashPartInfo known_devices[] = {
     { INFO("as3064204",   0xe62121,      0,  64 << 10,  128, NO_ERASE) },
     { INFO("as301g208",   0xe62128,      0,  64 << 10, 1024, NO_ERASE) },
 
+    /*
+     * Cypress/Infineon Excelon F-RAM. RDID shifts the 64-bit device ID
+     * (0x0000000006805158) LSB-first, so the first six bytes are
+     * 58 51 80 06 00 00.
+     */
+    { INFO6("cy15v108qsn", 0x585180, 0x060000, 1 << 20,  1, NO_ERASE) },
+
     /* EON -- en25xxx */
     { INFO("en25f32",     0x1c3116,      0,  64 << 10,  64, ER_4K) },
     { INFO("en25p32",     0x1c2016,      0,  64 << 10,  64, 0) },
@@ -484,6 +491,7 @@ typedef enum {
     MAN_GENERIC,
     MAN_MICRON_OCTAL,
     MAN_AVALANCHE,
+    MAN_CYPRESS_FRAM,
 } Manufacturer;
 
 typedef enum {
@@ -578,6 +586,9 @@ static inline Manufacturer get_man(Flash *s)
         return MAN_ISSI;
     case 0xE6:
         return MAN_AVALANCHE;
+    case 0x58:
+        /* CY15V108QSN shifts its 64-bit device ID LSB-first */
+        return MAN_CYPRESS_FRAM;
     default:
         return MAN_GENERIC;
     }
@@ -1088,6 +1099,7 @@ static void decode_fast_read_cmd(Flash *s)
         break;
     case MAN_WINBOND:
     case MAN_AVALANCHE:
+    case MAN_CYPRESS_FRAM:
         s->needed_bytes += 8;
         break;
     case MAN_NUMONYX:
