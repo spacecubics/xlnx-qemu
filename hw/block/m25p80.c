@@ -221,6 +221,9 @@ static const FlashPartInfo known_devices[] = {
     { INFO("en25p64",     0x1c2017,      0,  64 << 10, 128, 0) },
     { INFO("en25q64",     0x1c3017,      0,  64 << 10, 128, ER_4K) },
 
+    /* Everspin xSPI MRAM */
+    { INFO("em064lxq",    0x6bbb17,      0,  64 << 10, 128, NO_ERASE) },
+
     /* GigaDevice */
     { INFO("gd25q32",     0xc84016,      0,  64 << 10,  64, ER_4K) },
     { INFO("gd25q64",     0xc84017,      0,  64 << 10, 128, ER_4K) },
@@ -420,6 +423,7 @@ typedef enum {
 
     PP = 0x02,
     PP4 = 0x12,
+    PP_1_4_4 = 0x38,
     PP4_4 = 0x3e,
     DPP = 0xa2,
     QPP = 0x32,
@@ -492,6 +496,7 @@ typedef enum {
     MAN_MICRON_OCTAL,
     MAN_AVALANCHE,
     MAN_CYPRESS_FRAM,
+    MAN_EVERSPIN,
 } Manufacturer;
 
 typedef enum {
@@ -589,6 +594,8 @@ static inline Manufacturer get_man(Flash *s)
     case 0x58:
         /* CY15V108QSN shifts its 64-bit device ID LSB-first */
         return MAN_CYPRESS_FRAM;
+    case 0x6B:
+        return MAN_EVERSPIN;
     default:
         return MAN_GENERIC;
     }
@@ -816,6 +823,7 @@ static void complete_collecting_data(Flash *s)
     case QPP_4:
     case PP:
     case PP4:
+    case PP_1_4_4:
     case PP4_4:
     case OPP:
     case EOPP:
@@ -1102,6 +1110,9 @@ static void decode_fast_read_cmd(Flash *s)
     case MAN_CYPRESS_FRAM:
         s->needed_bytes += 8;
         break;
+    case MAN_EVERSPIN:
+        s->needed_bytes += 16;
+        break;
     case MAN_NUMONYX:
         s->needed_bytes += numonyx_extract_cfg_num_dummies(s);
         break;
@@ -1236,6 +1247,9 @@ static void decode_qio_read_cmd(Flash *s)
          */
         s->needed_bytes += 3;
         break;
+    case MAN_EVERSPIN:
+        s->needed_bytes += 16;
+        break;
     default:
         break;
     }
@@ -1315,6 +1329,7 @@ static void decode_new_cmd(Flash *s, uint32_t value)
         break;
     case QPP:
     case QPP_4:
+    case PP_1_4_4:
     case PP4_4:
         if (get_man(s) != MAN_NUMONYX || numonyx_mode(s) != MODE_DIO) {
             s->needed_bytes = get_addr_length(s);
@@ -1724,20 +1739,18 @@ static uint32_t m25p80_transfer8(SSIPeripheral *ss, uint32_t tx)
     case STATE_COLLECTING_DATA:
     case STATE_COLLECTING_VAR_LEN_DATA:
 
-        if (s->len >= M25P80_INTERNAL_DATA_BUFFER_SZ) {
-            qemu_log_mask(LOG_GUEST_ERROR,
-                          "M25P80: Write overrun internal data buffer. "
-                          "SPI controller (QEMU emulator or guest driver) "
-                          "is misbehaving\n");
-            s->len = s->pos = 0;
-            s->state = STATE_IDLE;
-            break;
+        /*
+         * Dummy cycles are modeled as collected bytes and can push
+         * needed_bytes past M25P80_INTERNAL_DATA_BUFFER_SZ (e.g. 3 address
+         * bytes + 16 dummy cycles). Only the leading bytes (address or
+         * register data) are read from s->data[].
+         */
+        if (s->len < M25P80_INTERNAL_DATA_BUFFER_SZ) {
+            s->data[s->len] = (uint8_t)tx;
         }
-
-        s->data[s->len] = (uint8_t)tx;
         s->len++;
 
-        if (s->len == s->needed_bytes) {
+        if (s->len >= s->needed_bytes) {
             complete_collecting_data(s);
         }
         break;
