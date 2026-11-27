@@ -629,6 +629,13 @@ static void flash_erase(Flash *s, int offset, FlashCMD cmd)
     uint32_t len;
     uint8_t capa_to_assert = 0;
 
+    if (s->pi->flags & NO_ERASE) {
+        qemu_log_mask(LOG_GUEST_ERROR,
+                      "M25P80: erase command 0x%x is not supported by %s\n",
+                      cmd, s->pi->part_name);
+        return;
+    }
+
     switch (cmd) {
     case ERASE_4K:
     case ERASE4_4K:
@@ -1478,7 +1485,9 @@ static void decode_new_cmd(Flash *s, uint32_t value)
 
     case BULK_ERASE_60:
     case BULK_ERASE:
-        if (s->write_enable) {
+        if (s->pi->flags & NO_ERASE) {
+            flash_erase(s, 0, value);
+        } else if (s->write_enable) {
             trace_m25p80_chip_erase(s);
             flash_erase(s, 0, BULK_ERASE);
         } else {
